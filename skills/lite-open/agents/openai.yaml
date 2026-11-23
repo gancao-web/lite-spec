@@ -1,0 +1,4 @@
+interface:
+  display_name: "Lite Open"
+  short_description: "打开链接，读取网页正文、在线文档、Git 仓库代码和 Figma 设计稿"
+  default_prompt: "使用 $lite-open 打开这个链接并概括主要内容。如果无法访问，请说明原因和处理方式。"

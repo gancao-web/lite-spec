@@ -6,13 +6,27 @@
 
 ## 安装
 
+安装命令使用 [Skills CLI](https://github.com/vercel-labs/skills#install-a-skill)，需要 Node.js 22.20 或更高版本。
+
+### 安装 lite-spec
+
 ```bash
-npx skills add gancao-web/lite-spec
+npx skills add gancao-web/lite-spec --skill lite-spec
 ```
 或
 ```bash
-npx skills add https://github.com/gancao-web/lite-spec.git
+npx skills add https://github.com/gancao-web/lite-spec.git --skill lite-spec
 ```
+
+### 只安装 lite-open
+
+如果只需要 `lite-spec` 的外部资料读取功能，可以单独安装 [`lite-open`](./skills/lite-open/SKILL.md)。
+
+```bash
+npx skills add gancao-web/lite-spec --skill lite-open
+```
+
+安装后，在 AI 对话中发送 `$lite-open <链接>` 即可读取网页、在线文档、Git 仓库代码或 Figma 设计稿。
 
 ## 安装本skill后，你可以跟AI说
 

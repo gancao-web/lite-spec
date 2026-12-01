@@ -79,8 +79,7 @@ async function lockCredentials() {
   }
 }
 
-async function saveCredentials(source, requestUrl) {
-  const input = parseObject(readFileSync(0, 'utf8'), 'Standard input');
+async function saveCredentials(source, requestUrl, input) {
   const updatedAt = new Date().toISOString();
   const url = source === 'web' ? httpUrl(requestUrl) : null;
   let record;
@@ -171,7 +170,7 @@ function readWeb(url, input, option) {
   if (response.error || response.status !== 0) throw new Error('curl request failed.');
   const status = Number(response.stdout.subarray(-3).toString());
   if (status < 200 || status >= 300) throw new Error(`Request returned HTTP ${status}.`);
-  process.stdout.write(response.stdout.subarray(0, -4));
+  return response.stdout.subarray(0, -4);
 }
 
 async function readFigma(url, input) {
@@ -184,19 +183,26 @@ async function readFigma(url, input) {
     signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) throw new Error(`Request returned HTTP ${response.status}.`);
-  process.stdout.write(await response.text());
+  return response.text();
 }
 
 async function main([command, source, requestUrl, option, ...extra]) {
   if (command === 'show' && !source) return showCredentials(readStoredCredentials());
-  if (command === 'save' && sources.includes(source) && !option && (source === 'figma' ? !requestUrl : requestUrl)) {
-    return saveCredentials(source, requestUrl);
+  if (command === 'save' && sources.includes(source) && !option && !extra.length && (source === 'figma' ? !requestUrl : requestUrl)) {
+    return saveCredentials(source, requestUrl, parseObject(readFileSync(0, 'utf8'), 'Standard input'));
   }
+  const noSave = option === '--request' && extra.length === 1 && extra[0] === '--no-save';
   const validReadOption = !option || option === '--request' || (option === '--saved-url' && source === 'web');
-  if (command === 'read' && sources.includes(source) && requestUrl && validReadOption && !extra.length) {
+  if (command === 'read' && sources.includes(source) && requestUrl && validReadOption && (!extra.length || noSave)) {
     const input = option === '--request' ? parseObject(readFileSync(0, 'utf8'), 'Standard input') : {};
     const url = httpUrl(requestUrl);
-    return source === 'figma' ? readFigma(url, input) : readWeb(url, input, option);
+    const output = await (source === 'figma' ? readFigma(url, input) : readWeb(url, input, option));
+    const hasNewCredentials = source === 'figma'
+      ? Boolean(text(input.token))
+      : option === '--request' && input.useSavedCredentials !== true && [...webHeaders({}, input)].length > 0;
+    if (hasNewCredentials && !noSave) await saveCredentials(source, requestUrl, input);
+    process.stdout.write(output);
+    return;
   }
   throw new Error('Expected show, save <source> [request-url], or read <source> <request-url> [option].');
 }

@@ -9,21 +9,21 @@
 ## Figma
 
 - 优先使用已连接的 Figma 工具获取目标文件或节点。有个人访问令牌时，也可用下文脚本处理。读取顺序为本轮提供、已保存、环境变量 `FIGMA_TOKEN`。
-- 用 `read figma <api.figma.com 的 HTTPS URL>` 读取 `/v1/files/<fileKey>` 或 `/v1/files/<fileKey>/nodes?ids=<nodeId>`，设计节点的分享链接中 `node-id` 的连字符需转换为冒号。需要视觉证据时读取 `/v1/images/<fileKey>?ids=<nodeId>`，再打开返回的图像。分享页和缩略图只能证明对应入口可访问。
+- 用 `read figma <api.figma.com 的 HTTPS URL>` 读取 `/v1/files/<fileKey>` 或 `/v1/files/<fileKey>/nodes?ids=<nodeId>`，设计节点的分享链接中 `node-id` 的连字符需转换为冒号。新提供的 token 通过 `--request` 输入，成功读取后默认保存；仅本次使用时追加 `--no-save`。需要视觉证据时读取 `/v1/images/<fileKey>?ids=<nodeId>`，再打开返回的图像。分享页和缩略图只能证明对应入口可访问。
 - 如果需要 token，引导用户在 Figma 的 **Settings → Security → Personal access tokens** 创建具有 `file_content:read` 权限的 token，或提供目标截图。
 
 ## 需要登录的其他 URL
 
 1. 优先验证当前任务中用户已提供的请求／凭证，其次使用已保存的同源凭证；有效时不重复索取。来源按 HTTPS 协议、主机名和端口匹配，不含路径和查询参数。
-2. 缺少有效凭证或请求信息时，按下方「cURL 输入交互」索取。会话有效但目标无权限时，说明权限问题，不重复索取相同 Cookie。
-3. 从 cURL 提取必要的同源凭证与请求信息，通过脚本重构只读请求。其他同源请求可用于验证会话，但仍需核对目标正文；无法复用时说明阻塞，请用户提供资料副本或截图。
+2. 缺少有效凭证或请求信息时，按下方「cURL 输入交互」索取。HTTP 403／418 等响应本身不能证明登录失效；先核对目标权限及请求是否保留原有 Cookie、Referer、User-Agent 和相关请求头，不直接反复索取新 cURL。会话有效但目标无权限时，说明权限问题，不重复索取相同 Cookie。
+3. 从 cURL 完整保留 Cookie 与影响读取的同源请求头，通过脚本重构只读请求，不凭猜测只挑其中一两个 Cookie。脚本仅排除传输层请求头，成功读取后默认保存可复用的凭据和请求头；不保存请求正文。其他同源请求可用于验证会话，但仍需核对目标正文；无法复用时说明阻塞，请用户提供资料副本或截图。
 
 ### cURL 输入交互
 
 - 有可用用户输入工具时，必须调用它显示普通自由文本输入框，优先异步；不可用或调用失败时，在聊天中索取并说明原因。
 - 提示语：「当前资料需要授权，请获取凭证：【目标网站】登录后按 F12，点击 Network，点选 Fetch/XHR，再按 F5 刷新，右键任一条请求，选择 Copy → Copy as cURL (bash)，粘贴到输入框直接提交」
 - 收到实际输入后再继续依赖凭证的请求；用户已在聊天中提供 cURL 时直接验证，空回复、拒绝或超时后不反复弹框。
-- 默认用 `--request` 临时使用，不回显凭证或完整 cURL；保存需用户明确允许。
+- 默认用 `--request` 读取并在成功后自动保存新凭据，后续优先复用，不再询问是否保存。不回显凭据或完整 cURL。用户要求仅本次使用／不落盘时，使用 `--request --no-save`；访问失败不覆盖已有凭据。
 
 ## 本机凭证
 
@@ -32,13 +32,14 @@
 ```text
 node scripts/credentials.mjs show
 node scripts/credentials.mjs save figma
-node scripts/credentials.mjs read figma <api-url> [--request]
+node scripts/credentials.mjs read figma <api-url> [--request [--no-save]]
 node scripts/credentials.mjs save web <request-url>
-node scripts/credentials.mjs read web <request-url> [--saved-url|--request]
+node scripts/credentials.mjs read web <request-url> [--saved-url|--request [--no-save]]
 ```
 
-- `save figma` 从标准输入读取 `{"token":"<token>"}`。单次使用令牌时，给 `read figma` 加 `--request`，输入相同的 JSON。`save web` 读取 `{"cookie":"<cookie>","headers":{"authorization":"<value>"}}`。仅在用户允许时保存可复用的凭证字段。`show` 输出 `webOrigins` 和 `hasFigma`，目标权限以实际读取结果为准。
+- `save figma` 从标准输入读取 `{"token":"<token>"}`；`save web` 读取 `{"cookie":"<完整 Cookie>","headers":{"authorization":"<value>","referer":"<value>","user-agent":"<value>"}}`，可保留其他相关请求头。这两个命令只保存，不验证可读性；通常优先使用 `read ... --request`，由成功读取触发自动保存。`show` 输出 `webOrigins` 和 `hasFigma`，不输出凭据值，目标权限以实际读取结果为准。
 - `read web` 使用已保存的同源凭证发出 GET。已保存地址确实是当前目标的 GET 入口时，可加 `--saved-url`。
-- `read web <request-url> --request` 从标准输入读取一次性 JSON，支持 `method`、`body`、`headers` 和 `cookie`，默认只使用本次提供的凭证。需要用已保存的凭证发起只读 POST 时，显式加 `"useSavedCredentials":true`，其他字段只提供正文和查询所需的非认证头，例如 `{"useSavedCredentials":true,"method":"POST","headers":{"content-type":"application/json"},"body":"{\"id\":1}"}`。
+- `read web <request-url> --request` 从标准输入读取 JSON，支持 `method`、`body`、`headers` 和 `cookie`。本次使用新提供的请求信息，成功后按同源替换保存 URL、完整 Cookie 和可复用请求头，`method` 与 `body` 不落盘。需要用已保存的凭证发起只读 POST 时，显式加 `"useSavedCredentials":true`，其他字段只提供正文和查询所需的非认证头，例如 `{"useSavedCredentials":true,"method":"POST","headers":{"content-type":"application/json"},"body":"{\"id\":1}"}`；此模式不会改写原有凭据。
+- `read ... --request --no-save` 只用于本次请求，不写入或覆盖凭据。Figma 的环境变量 token 不会自动落盘；新输入 token 的自动保存同样只发生在成功读取后。
 - 网页凭证仅用于 HTTPS，遇到重定向会停止。新提供的凭证值通过标准输入传入，避免放入命令参数、仓库、技能目录或回复。
 - 等待保存锁超时时，确认没有保存进程运行后，可删除凭证目录中的 `credentials.lock` 并重试。

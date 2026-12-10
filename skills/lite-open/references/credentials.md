@@ -8,9 +8,10 @@
 
 ## Figma
 
-- 优先使用已连接的 Figma 工具获取目标文件或节点。有个人访问令牌时，也可用下文脚本处理。读取顺序为本轮提供、已保存、环境变量 `FIGMA_TOKEN`。
+- 优先使用已连接的 Figma 工具获取目标文件或节点；工具不可用或无法读取目标时，使用下文脚本通过个人访问令牌（PAT）读取官方 API。PAT 的读取顺序为本轮提供、已保存、环境变量 `FIGMA_TOKEN`；设计链接中的 `fileKey` 不是 PAT。
+- 上述来源均没有 PAT 时，必须调用可用的用户输入工具，显示普通自由文本输入框让用户填写 PAT，优先使用异步输入工具。提示语：「读取这个 Figma 设计需要个人访问令牌（PAT）。请在 Figma 的 Settings → Security → Personal access tokens 创建具有 file_content:read 权限的令牌，粘贴到输入框并提交。」只有输入工具不可用或调用失败时，才改在聊天中索取，并说明原因。
+- 必须收到用户实际填写的 PAT 后，才能继续依赖该凭证的读取；空回复、拒绝或超时不视为已提供凭证，不反复弹框。
 - 用 `read figma <api.figma.com 的 HTTPS URL>` 读取 `/v1/files/<fileKey>` 或 `/v1/files/<fileKey>/nodes?ids=<nodeId>`，设计节点的分享链接中 `node-id` 的连字符需转换为冒号。新提供的 token 通过 `--request` 输入，成功读取后默认保存；仅本次使用时追加 `--no-save`。需要视觉证据时读取 `/v1/images/<fileKey>?ids=<nodeId>`，再打开返回的图像。分享页和缩略图只能证明对应入口可访问。
-- 如果需要 token，引导用户在 Figma 的 **Settings → Security → Personal access tokens** 创建具有 `file_content:read` 权限的 token，或提供目标截图。
 
 ## 需要登录的其他 URL
 
